@@ -1,2 +1,33 @@
-# Auto detect text files and perform LF normalization
+# 自動偵測文字檔案並將換行符號標準化 (轉換為 LF)
 * text=auto
+
+# 明確定義文字檔案，確保跨平台協作時換行符號一致
+*.html text
+*.css text
+*.js text
+*.ts text
+*.py text
+*.json text
+*.csv text
+*.md text
+*.txt text
+
+# 明確定義需要使用 Windows 換行符號 (CRLF) 的檔案
+*.bat text eol=crlf
+
+# 將圖片、字體等二進位檔案標記為 binary，避免 Git 嘗試進行文字合併或轉換換行符號而損壞檔案
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.svg text
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.pdf binary
+*.zip binary
+*.tar.gz binary
+*.mp4 binary

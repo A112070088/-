@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣大專院校出國交流人數動態分析 - Bar Chart Race</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- D3.js Library -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- GSAP Animation Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <!-- TopoJSON Library for Choropleth Map -->
+    <script src="https://unpkg.com/topojson-client@3"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="brand-title">
+                <h1>台灣大專院校出國交流人數動態圖表</h1>
+                <p>數據來源：教育部大專校院本國學生出國進修交流人數統計（105至113學年度）</p>
+            </div>
+            <div class="header-meta" style="display: flex; align-items: center; gap: 1rem;">
+                <button id="theme-toggle" class="btn-theme" title="切換明暗模式" aria-label="切換明暗模式">
+                    <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+                    </svg>
+                    <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: none;">
+                        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+                    </svg>
+                </button>
+                <span class="tag">D3.js Data Engine</span>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <div class="dashboard-grid">
+            <!-- Sidebar Controls -->
+            <aside class="glass-panel">
+                <div class="panel-title">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+                    控制中心
+                </div>
+
+                <!-- 0. Chart Type Selector -->
+                <div class="control-group">
+                    <label>圖表展示類型</label>
+                    <div class="filter-options" style="flex-direction: row; gap: 0.5rem; margin-bottom: 0.5rem;">
+                        <button id="btn-show-bar" class="btn-option active" style="flex: 1; justify-content: center; text-align: center; font-size: 0.85rem; padding: 0.4rem;">長條圖</button>
+                        <button id="btn-show-tree" class="btn-option" style="flex: 1; justify-content: center; text-align: center; font-size: 0.85rem; padding: 0.4rem;">樹狀圖</button>
+                        <button id="btn-show-map" class="btn-option" style="flex: 1; justify-content: center; text-align: center; font-size: 0.85rem; padding: 0.4rem;">面量圖</button>
+                        <button id="btn-show-line" class="btn-option" style="flex: 1; justify-content: center; text-align: center; font-size: 0.85rem; padding: 0.4rem;">折線圖</button>
+                    </div>
+                </div>
+
+                <!-- 1. Search school -->
+                <div class="control-group">
+                    <label for="school-search">搜尋並定位學校</label>
+                    <div class="search-wrapper">
+                        <input type="text" id="school-search" class="search-input" placeholder="輸入學校名稱，例如：臺灣大學" autocomplete="off">
+                        <button id="search-clear" class="search-clear">&times;</button>
+                    </div>
+                </div>
+
+                <!-- 2. Select statistic category (X-axis) -->
+                <div class="control-group">
+                    <label>X 軸篩選與統計對象 (多重組合)</label>
+                    <div class="query-dropdown-wrapper">
+                        <button id="query-dropdown-trigger" class="dropdown-trigger" type="button">
+                            <span id="query-summary-text">正在讀取...</span>
+                            <svg class="dropdown-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                        </button>
+                        
+                        <div id="query-dropdown-panel" class="dropdown-panel">
+                            <div class="dropdown-scroll-container">
+                                <!-- Group 1: 設立別 & 學校類別 -->
+                                <div class="dropdown-group">
+                                    <div class="checkbox-group-title">學校基本屬性</div>
+                                    <div class="filter-options horizontal">
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="filter-public" checked>
+                                            <span class="custom-checkbox"></span>
+                                            公立學校
+                                        </label>
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="filter-private" checked>
+                                            <span class="custom-checkbox"></span>
+                                            私立學校
+                                        </label>
+                                    </div>
+                                    <div class="filter-options horizontal" style="margin-top: 0.5rem;">
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="filter-univ" checked>
+                                            <span class="custom-checkbox"></span>
+                                            一般大學
+                                        </label>
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="filter-tech" checked>
+                                            <span class="custom-checkbox"></span>
+                                            技專校院
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div class="dropdown-divider"></div>
+
+                                <!-- Group 2: 性別 -->
+                                <div class="dropdown-group">
+                                    <div class="checkbox-group-title">學生性別</div>
+                                    <div class="filter-options horizontal">
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="filter-male" checked>
+                                            <span class="custom-checkbox"></span>
+                                            男性
+                                        </label>
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="filter-female" checked>
+                                            <span class="custom-checkbox"></span>
+                                            女性
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="dropdown-divider"></div>
+
+                                <!-- Group 3: 交流時長 -->
+                                <div class="dropdown-group">
+                                    <div class="checkbox-group-title">交流時長</div>
+                                    <div class="filter-options horizontal">
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="filter-long" checked>
+                                            <span class="custom-checkbox"></span>
+                                            長期 (≥1學期)
+                                        </label>
+                                        <label class="checkbox-label">
+                                            <input type="checkbox" id="filter-short" checked>
+                                            <span class="custom-checkbox"></span>
+                                            短期 (<1學期)
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="dropdown-divider"></div>
+
+                                <!-- Group 4: 進修目的地區域 -->
+                                <div class="dropdown-group">
+                                    <div class="group-header">
+                                        <div class="checkbox-group-title">進修目的地區域</div>
+                                        <div class="group-actions">
+                                            <button type="button" class="btn-text-action" id="btn-select-all-regions">全選</button>
+                                            <button type="button" class="btn-text-action" id="btn-clear-regions">清除</button>
+                                        </div>
+                                    </div>
+                                    <div class="checkbox-grid" id="region-checkboxes">
+                                        <label class="checkbox-label"><input type="checkbox" value="歐洲" checked><span class="custom-checkbox"></span>歐洲地區</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="北美洲" checked><span class="custom-checkbox"></span>北美洲</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="大陸地區" checked><span class="custom-checkbox"></span>大陸地區</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="東協" checked><span class="custom-checkbox"></span>東協地區</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="其他亞洲地區" checked><span class="custom-checkbox"></span>其他亞洲</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="港澳" checked><span class="custom-checkbox"></span>港澳地區</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="中南美洲" checked><span class="custom-checkbox"></span>中南美洲</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="非洲" checked><span class="custom-checkbox"></span>非洲地區</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="南亞" checked><span class="custom-checkbox"></span>南亞地區</label>
+                                    </div>
+                                </div>
+
+                                <div class="dropdown-divider"></div>
+
+                                <!-- Group 5: 學生就讀學制 -->
+                                <div class="dropdown-group">
+                                    <div class="group-header">
+                                        <div class="checkbox-group-title">學生就讀學制</div>
+                                        <div class="group-actions">
+                                            <button type="button" class="btn-text-action" id="btn-select-all-progs">全選</button>
+                                            <button type="button" class="btn-text-action" id="btn-clear-progs">清除</button>
+                                        </div>
+                                    </div>
+                                    <div class="checkbox-grid" id="prog-checkboxes">
+                                        <label class="checkbox-label"><input type="checkbox" value="學士班(日間)" checked><span class="custom-checkbox"></span>學士班</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="碩士班(日間)" checked><span class="custom-checkbox"></span>碩士班</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="博士班" checked><span class="custom-checkbox"></span>博士班</label>
+                                        <label class="checkbox-label"><input type="checkbox" value="五專" checked><span class="custom-checkbox"></span>五專學制</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. Settings -->
+                <div class="control-group" id="bar-count-control-group">
+                    <label for="bar-count-slider">顯示長條個數</label>
+                    <div class="range-slider-wrapper">
+                        <input type="range" id="bar-count-slider" class="range-slider" min="5" max="30" value="10" step="1">
+                        <span id="bar-count-val" class="range-value">10</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>色彩標示主題</label>
+                    <div class="filter-options">
+                        <label class="checkbox-label">
+                            <input type="radio" name="color-theme" value="density" checked>
+                            <span class="custom-checkbox" style="border-radius: 50%;"></span>
+                            人數密度 (面量風格)
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="radio" name="color-theme" value="establishment">
+                            <span class="custom-checkbox" style="border-radius: 50%;"></span>
+                            按公私立區分
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="radio" name="color-theme" value="category">
+                            <span class="custom-checkbox" style="border-radius: 50%;"></span>
+                            按學校類別區分
+                        </label>
+                        <label class="checkbox-label">
+                            <input type="radio" name="color-theme" value="unique">
+                            <span class="custom-checkbox" style="border-radius: 50%;"></span>
+                            各校自訂色彩
+                        </label>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main Interactive Visualization -->
+            <main class="playback-container" style="position: relative;">
+                
+                <!-- Total Students Overlay -->
+                <div id="total-students-overlay" class="glass-panel" style="position: absolute; top: 1rem; right: 1rem; padding: 0.6rem 1.2rem; z-index: 10; display: flex; flex-direction: column; align-items: flex-end; border-radius: 8px; pointer-events: none; border: 1px solid var(--border-color); background: var(--overlay-bg); backdrop-filter: blur(8px);">
+                    <span style="font-size: 0.85rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px;">當期指標總計</span>
+                    <span id="total-students-count" style="font-family: var(--font-heading); font-size: 2rem; font-weight: 700; color: var(--accent); line-height: 1;">0</span>
+                </div>
+                
+                <!-- Playback Controllers -->
+                <div class="glass-panel playback-panel">
+                    <div class="playback-controls">
+                        <!-- Play/Pause Button -->
+                        <button id="btn-play-pause" class="btn-play" title="播放/暫停">
+                            <!-- Play Icon -->
+                            <svg id="icon-play" viewBox="0 0 24 24">
+                                <path d="M8 5v14l11-7z"/>
+                            </svg>
+                            <!-- Pause Icon (Hidden initially) -->
+                            <svg id="icon-pause" viewBox="0 0 24 24" style="display:none;">
+                                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                            </svg>
+                        </button>
+
+                        <!-- Scrubber Track -->
+                        <div class="scrubber-wrapper">
+                            <div class="scrubber-label-group">
+                                <span>時間軸</span>
+                                <span class="current-time-label" id="current-time-display">載入中...</span>
+                            </div>
+                            <input type="range" id="time-scrubber" class="scrubber" min="0" max="100" value="0" step="1">
+                        </div>
+
+                        <!-- Speed selector -->
+                        <div class="speed-control">
+                            <button class="speed-btn" data-speed="2500">慢</button>
+                            <button class="speed-btn active" data-speed="1400">中</button>
+                            <button class="speed-btn" data-speed="800">快</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Chart Canvas -->
+                <div class="glass-panel chart-card">
+                    <div class="legend" id="chart-legend">
+                        <!-- Dynamic content filled by JS -->
+                    </div>
+                    <div class="chart-wrapper" id="chart-container">
+                        <!-- Watermark year counter -->
+                        <div class="time-watermark" id="watermark-year">
+                            105
+                            <span id="watermark-semester">第 1 學期</span>
+                        </div>
+                        
+                        <!-- Loading State -->
+                        <div class="loading-overlay" id="loading-spinner">
+                            <div class="spinner"></div>
+                            <p>大專院校出國交流數據讀取與計算中...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bottom Stats Table -->
+                <div class="glass-panel stats-card">
+                    <div class="stats-header">
+                        <h2>當期出國交流人數排行榜</h2>
+                        <span class="tag" id="table-summary-tag">載入中...</span>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width: 80px;">名次</th>
+                                    <th>學校名稱</th>
+                                    <th>設立別</th>
+                                    <th>學校類別</th>
+                                    <th style="text-align: right;" id="table-metric-header">出國人數</th>
+                                    <th style="text-align: right; width: 120px;">佔比</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ranking-table-body">
+                                <!-- Dynamic rows filled by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- D3.js Application Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
